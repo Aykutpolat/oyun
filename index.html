@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>İLK OYUNUM - MOBİL FİNAL</title>
+  <style>
+     body {
+      background-color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: start;
+      height: 100vh;
+      margin: 0;
+      color: white;
+      font-family: sans-serif;
+      overflow: hidden; /* Sayfanın kaymasını engeller */
+      touch-action: none; /* Telefonda sürükleme/zoomu kapatır */
+     }
+
+     canvas {
+        background-color: #fff;
+        border: 4px solid #000;
+        margin-top: 20px;
+        /* Ekranın %90'ı kadar olsun ama çok da büyümesin */
+        width: 90vw; 
+        height: 90vw;
+        max-width: 500px;
+        max-height: 500px;
+     }
+
+     #skorTablosu {
+         font-size: 24px;
+         margin-top: 10px;
+         font-weight: bold; 
+         color: gold;
+     }
+
+     /* TUŞLARIN TASARIMI */
+     #kontrolPaneli {
+         display: flex;
+         flex-direction: column;
+         align-items: center;
+         margin-top: 20px; /* Oyun alanından biraz uzaklaşsın */
+         gap: 10px;
+         padding-bottom: 20px;
+     }
+     .satir {
+         display: flex;
+         gap: 20px;
+     }
+     button {
+         width: 70px; /* Tuşları biraz büyüttüm */
+         height: 70px;
+         font-size: 35px;
+         background-color: #555;
+         color: white;
+         border: 2px solid #888;
+         border-radius: 15px;
+         cursor: pointer;
+         /* Mobilde basılı tutunca metin seçmeyi engeller */
+         user-select: none;
+         -webkit-user-select: none;
+         touch-action: manipulation;
+     }
+     button:active {
+         background-color: #222;
+         border-color: gold;
+     }
+
+  </style>
+</head>
+<body>
+
+    <div id="skorTablosu">PUAN: 0</div>
+    
+    <canvas id="oyunTahtasi" width="500" height="500"></canvas>
+    
+    <div id="kontrolPaneli">
+        <button id="btnYukari">⬆️</button>
+        <div class="satir">
+            <button id="btnSol">⬅️</button>
+            <button id="btnSag">➡️</button>
+        </div>
+        <button id="btnAsagi">⬇️</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("oyunTahtasi");
+        const ctx = canvas.getContext("2d");
+        const skorElementi = document.getElementById("skorTablosu");
+
+        let puan = 0;
+        let oyunDevamEdiyor = true;
+
+        // OYUNCU (Hızını düşürdüm çünkü artık sürekli akacak)
+        let oyuncu = {
+            x: 225,   
+            y: 225,   
+            boyut: 50, 
+            hiz: 6, // ÖNEMLİ: Hız ayarı (Eskiden 20'ydi, şimdi akıcı olduğu için 7 yaptık)
+            renk: "blue" 
+        };
+
+        let yem = { x: 100, y: 100, boyut: 30, renk: "red" };
+        let dusman = { x: 0, y: 0, boyut: 50, hiz: 1, renk: "black" };
+
+        // HAREKET YÖNÜ DEĞİŞKENİ (Yeni Sistem)
+        // null = duruyor, "sag" = sağa gidiyor...
+        let aktifYon = null; 
+
+        function yemKonumunuDegistir(){
+            yem.x = Math.floor(Math.random() * (canvas.width - yem.boyut));
+            yem.y = Math.floor(Math.random() * (canvas.height - yem.boyut));
+        }
+
+        function oyunuSifirla(kazandiMi) {
+            oyunDevamEdiyor = false;
+            aktifYon = null; // Hareketi durdur
+            
+            if(kazandiMi) alert("TEBRİKLER! OYUNU KAZANDINIZ! 🏆");
+            else alert("YAKALANDIN! ☠️");
+            
+            puan = 0;
+            skorElementi.innerText = "PUAN: " + puan;
+            oyuncu.x = 225; oyuncu.y = 225;
+            dusman.x = 0; dusman.y = 0;
+            yemKonumunuDegistir();
+            oyunDevamEdiyor = true;
+        }
+
+        // Oyunun beyni (Loop) - Her saniye 60 kere çalışır
+        function oyunDongusu() {
+            if(!oyunDevamEdiyor) return;
+
+            // 1. OYUNCUYU HAREKET ETTİR (Basılı tutulan yöne göre)
+            if (aktifYon === "sag" && oyuncu.x < canvas.width - oyuncu.boyut) {
+                oyuncu.x += oyuncu.hiz;
+            }
+            if (aktifYon === "sol" && oyuncu.x > 0) {
+                oyuncu.x -= oyuncu.hiz;
+            }
+            if (aktifYon === "yukari" && oyuncu.y > 0) {
+                oyuncu.y -= oyuncu.hiz;
+            }
+            if (aktifYon === "asagi" && oyuncu.y < canvas.height - oyuncu.boyut) {
+                oyuncu.y += oyuncu.hiz;
+            }
+
+            // 2. DÜŞMANI HAREKET ETTİR
+            if (dusman.x < oyuncu.x) dusman.x += dusman.hiz;
+            if (dusman.x > oyuncu.x) dusman.x -= dusman.hiz;
+            if (dusman.y < oyuncu.y) dusman.y += dusman.hiz;
+            if (dusman.y > oyuncu.y) dusman.y -= dusman.hiz;
+
+            // 3. ÇARPIŞMA KONTROLLERİ
+            // Düşman çarptı mı?
+            if (
+                oyuncu.x < dusman.x + dusman.boyut &&
+                oyuncu.x + oyuncu.boyut > dusman.x &&
+                oyuncu.y < dusman.y + dusman.boyut &&
+                oyuncu.y + oyuncu.boyut > dusman.y
+            ) {
+                oyunuSifirla(false);
+            }
+
+            // Yem yendi mi?
+            if (
+                oyuncu.x < yem.x + yem.boyut &&
+                oyuncu.x + oyuncu.boyut > yem.x &&
+                oyuncu.y < yem.y + yem.boyut &&
+                oyuncu.y + oyuncu.boyut > yem.y 
+            ) {
+                puan += 10;
+                skorElementi.innerText = "PUAN: " + puan;
+                yemKonumunuDegistir();
+                if (puan >= 100) setTimeout(() => oyunuSifirla(true), 10);
+            }
+
+            // 4. ÇİZİM YAP
+            cizimYap();
+            
+            // Döngüyü tekrar çağır (Sonsuz döngü)
+            requestAnimationFrame(oyunDongusu);
+        }
+
+        function cizimYap() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = oyuncu.renk;
+            ctx.fillRect(oyuncu.x, oyuncu.y, oyuncu.boyut, oyuncu.boyut);
+            ctx.fillStyle = yem.renk;
+            ctx.fillRect(yem.x, yem.y, yem.boyut, yem.boyut);
+            ctx.fillStyle = dusman.renk;
+            ctx.fillRect(dusman.x, dusman.y, dusman.boyut, dusman.boyut);
+        }
+
+        // --- KONTROLLER (Burası Çok Önemli) ---
+
+        // Butona basınca ne olsun? (Yönü ayarla)
+        function basla(yon) { aktifYon = yon; }
+        // Parmağını çekince ne olsun? (Dur)
+        function dur() { aktifYon = null; }
+
+        // 1. Dokunmatik Kontroller (Telefon)
+        const butonlar = [
+            { id: "btnYukari", yon: "yukari" },
+            { id: "btnAsagi", yon: "asagi" },
+            { id: "btnSol", yon: "sol" },
+            { id: "btnSag", yon: "sag" }
+        ];
+
+        butonlar.forEach(btn => {
+            const element = document.getElementById(btn.id);
+            // Ekrana dokunma başladığında
+            element.addEventListener("touchstart", (e) => { e.preventDefault(); basla(btn.yon); }, {passive: false});
+            // Ekrandan parmak kalktığında
+            element.addEventListener("touchend", (e) => { e.preventDefault(); dur(); }, {passive: false});
+            // Bilgisayar faresi için de aynısı
+            element.addEventListener("mousedown", () => basla(btn.yon));
+            element.addEventListener("mouseup", dur);
+            element.addEventListener("mouseleave", dur); // Mouse butondan kayarsa da dur
+        });
+
+        // 2. Klavye Kontrolleri (Bilgisayar)
+        document.addEventListener("keydown", (e) => {
+            if(e.key === "ArrowRight") aktifYon = "sag";
+            if(e.key === "ArrowLeft") aktifYon = "sol";
+            if(e.key === "ArrowUp") aktifYon = "yukari";
+            if(e.key === "ArrowDown") aktifYon = "asagi";
+        });
+
+        document.addEventListener("keyup", () => {
+            aktifYon = null; // Tuştan elini çekince dur
+        });
+
+        // Oyunu Başlat
+        yemKonumunuDegistir();
+        oyunDongusu(); // Döngüyü başlat
+        
+    </script>
+</body>
+</html>
